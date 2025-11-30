@@ -1,3 +1,5 @@
+# /Users/shivamshaurya/campus-hall-management-system/HMS/main/views.py
+
 from django.shortcuts import render, redirect, get_object_or_404
 from datetime import datetime
 from django.http import HttpResponse
@@ -33,17 +35,17 @@ def getFreeRoom():
 
 @login_required(login_url = "main-login")
 def index(request):
+    """
+    Safe index view:
+    - Redirects by role for known roles (admission, mess_manager, hall_clerk, admin, warden, hmc_chairman)
+    - For 'student' role: safely access student related object, handle missing student
+    - For other roles: a fallback response
+    """
     role = request.user.role
+
+    # Role-based redirects for non-student roles (unchanged)
     if role == "admission":
         return redirect("admission-index")
-    elif role == "student":
-        name = request.user.first_name + " " + request.user.last_name
-        hall = request.user.student.hall.name
-        roomNumber = request.user.student.room.roomNumber
-        rent = request.user.student.room.rent
-        sum_amenity = request.user.student.hall.amenityRooms.aggregate(Sum('rent'))['rent__sum']
-        context = {'name': name, 'room': roomNumber, 'hall': hall, 'rent': rent, 'sum_amenity': sum_amenity}
-        return render(request, "studentIndex/index-student.html",context)
     elif role == "mess_manager":
         return redirect("messmanager-index")
     elif role == "hall_clerk":
@@ -54,9 +56,48 @@ def index(request):
         return redirect("warden-index")
     elif role == "hmc_chairman":
         return redirect("hmcchairman-index")
-    else:
-        return HttpResponse("Damn Boi")
-    
+
+    # If role indicates a student, handle safely
+    if role == "student":
+        # Safe: don't assume request.user.student exists
+        student = getattr(request.user, "student", None)
+
+        if student is None:
+            # Option 1: render a friendly page explaining missing profile
+            # Create `main/no_student.html` (see instructions below)
+            return render(
+                request,
+                "main/no_student.html",
+                {
+                    "message": "You are logged in as a student user but your student profile is not yet linked. Please contact the admin to create or link your student profile."
+                },
+            )
+
+            # Option 2 (alternative): auto-create a student (UNCOMMENT only if safe)
+            # student = Student.objects.create(person=request.user)
+            # NOTE: Only use the above if Student has sensible defaults for required fields.
+
+        # If student exists, safely read hall/room (handle hall or room possibly null)
+        name = f"{request.user.first_name} {request.user.last_name}"
+        hall = student.hall.name if getattr(student, "hall", None) else None
+        roomNumber = student.room.roomNumber if getattr(student, "room", None) else None
+        rent = student.room.rent if getattr(student, "room", None) else None
+
+        # sum_amenity may be None if no amenity rooms; handle gracefully
+        sum_amenity = student.hall.amenityRooms.aggregate(Sum('rent'))['rent__sum'] if getattr(student, "hall", None) else 0
+
+        context = {
+            'name': name,
+            'room': roomNumber,
+            'hall': hall,
+            'rent': rent,
+            'sum_amenity': sum_amenity
+        }
+        return render(request, "studentIndex/index-student.html", context)
+
+    # Fallback for unknown roles
+    return HttpResponse("Damn Boi")
+
 @login_required(login_url = "main-login")
 def passbook(request):
     if request.user.role != "student":
@@ -245,7 +286,7 @@ def leaves_hallemployee(request, pk):
     leaves = employee.leaves.all()
     return render(request, 'clerkIndex/leaves-hallemployee.html', {'employee': employee, 'leaves': leaves})
 
-@login_required(login_url = "main-login")
+@login_required(login_url="main-login")
 def add_hallemployee_leave(request, pk):
     if request.user.role != "hall_clerk":
         return redirect("index")

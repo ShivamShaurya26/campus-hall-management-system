@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>No Student Profile</title>
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <style>
+    body{font-family:system-ui, -apple-system, "Segoe UI", Roboto, Arial;padding:28px;background:#f6f8fa}
+    .card{max-width:760px;margin:40px auto;background:#fff;padding:24px;border-radius:10px;box-shadow:0 10px 30px rgba(15,23,42,0.06)}
+    .btn{display:inline-block;padding:10px 16px;border-radius:8px;text-decoration:none;background:#0b6efd;color:#fff;margin-right:8px}
+    .muted{color:#666;margin-top:8px}
+    .help{margin-top:14px}
+    .url{font-family:monospace;display:block;margin-top:6px;color:#0b6efd}
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>No Student Profile Found</h1>
+
+    <p>{{ message }}</p>
+
+    <p class="muted">
+      Your account is recognised as a student but there is no linked <code>Student</code> record.
+      Please contact the hall admin or system administrator to create/link your student profile.
+    </p>
+
+    <div class="help">
+      <!-- show the URL that will be used so you can verify it -->
+      <strong>Login page URL (resolved by Django):</strong>
+      <span class="url">{% url 'main-login' %}</span>
+
+      <!-- Primary friendly navigation links -->
+      <p style="margin-top:12px">
+        <a class="btn" id="login-link" href="{% url 'main-login' %}">Back to Login</a>
+        <a class="btn" style="background:#444" href="{% url 'admin:index' %}">Open Admin</a>
+      </p>
+
+      <p style="margin-top:10px;color:#555">
+        If clicking the "Back to Login" button doesn't navigate, open your browser DevTools (Console) and check for errors.
+      </p>
+    </div>
+  </div>
+
+  <!-- Fallback: try to force navigation if the anchor isn't working for some reason -->
+  <script>
+    (function(){
+      const loginLink = document.getElementById('login-link');
+      if (!loginLink) return;
+      loginLink.addEventListener('click', function(e){
+        // let a normal navigation happen; if prevented elsewhere, force it after a short delay
+        setTimeout(function(){
+          if (window.location.href.indexOf(loginLink.getAttribute('href')) === -1) {
+            window.location.href = loginLink.getAttribute('href');
+          }
+        }, 200);
+      });
+    })();
+  </script>
+</body>
+</html>
